@@ -43,6 +43,19 @@ if err == nil {
 
 `AttachConsole` does nothing on other systems. `CaptureCrashes` works everywhere.
 
+## WSL
+
+Package `wsl` works with the Windows Subsystem for Linux.
+
+```go
+distros, err := wsl.Distros(ctx)              // Windows only; starts nothing
+home, err := wsl.Home(ctx, distros[0].Name)   // Windows only; starts the distribution
+path := wsl.UNC(distros[0].Name, home)        // \\wsl.localhost\Ubuntu\home\alice
+```
+
+`IsWSL` reports whether a Linux program runs under WSL.
+`ToWindows` and `ToWSL` convert between `/mnt/c/...` and `C:\...`, and report `false` when a path has no equivalent.
+
 ## Makefile
 
 `mk/release.mk` adds the `help`, `release` and `clean` targets.
