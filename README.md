@@ -179,7 +179,9 @@ include $(shell go mod download $(DEMIBASE) && go list -m -f '{{.Dir}}' $(DEMIBA
 `release` also writes a [CycloneDX](https://cyclonedx.org) SBOM beside each
 binary, as `<asset>.cdx.json`: modules, versions, hashes, detected licences,
 commit and build settings. Publish it with the binary. It lists Go modules
-only, not other embedded programs or assets.
+only. For embedded programs and assets, set `SBOM_EXTRA` to a command that
+takes `<goos> <goarch> <file.cdx.json>` and calls
+`bom.AddToCycloneDX(file, components...)`.
 
 ## Size check and CI
 
@@ -188,7 +190,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.10.0 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.11.0 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -199,7 +201,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.10.0
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.11.0
 ```
 
 ## Scope
