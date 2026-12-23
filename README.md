@@ -56,6 +56,25 @@ path := wsl.UNC(distros[0].Name, home)        // \\wsl.localhost\Ubuntu\home\ali
 `IsWSL` reports whether a Linux program runs under WSL.
 `ToWindows` and `ToWSL` convert between `/mnt/c/...` and `C:\...`, and report `false` when a path has no equivalent.
 
+## Secrets
+
+Package `secret` keeps small secrets in a file encrypted with a key held by the system:
+DPAPI on Windows, the Secret Service on Linux.
+
+```go
+store, err := secret.Open(ctx, "acme/tool", filepath.Join(dirs.State, "tokens"))
+if errors.Is(err, secret.ErrUnavailable) {
+	// No keyring: keep the secrets in memory only.
+}
+err = store.Set("alice@example.com", token)
+token, found, err := store.Get("alice@example.com")
+err = store.Delete("alice@example.com")
+```
+
+There is often no keyring under WSL, SSH or on a headless machine, and none is supported on macOS.
+A locked keyring counts as unavailable: no prompt is shown.
+The encryption protects the file, not against other programs running as the same user.
+
 ## Makefile
 
 `mk/release.mk` adds the `help`, `release` and `clean` targets.
