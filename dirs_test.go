@@ -245,7 +245,13 @@ func TestFindInvalidAndNestedIDs(t *testing.T) {
 // It returns the executable path and its directory.
 func makeInstall(t *testing.T) (string, string) {
 	t.Helper()
-	binDir := filepath.Join(t.TempDir(), "bin")
+	// Resolved, as find resolves the executable: a temp dir can be reached through
+	// a link, or on Windows through a short name such as RUNNER~1.
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	binDir := filepath.Join(tmp, "bin")
 	mustMkdir(t, binDir)
 	exe := filepath.Join(binDir, "app")
 	mustWrite(t, exe, "")
