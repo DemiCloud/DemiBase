@@ -463,6 +463,12 @@ func choose(keys []*key, req request) (*key, []credential, error) {
 	if len(keys) == 1 {
 		return keys[0], req.allow, nil
 	}
+	// With several, a PIN cannot be tried on each: ask for one key.
+	for _, k := range keys {
+		if k.option("clientPin") {
+			return nil, nil, ErrManyKeys
+		}
+	}
 	return nil, nil, ErrNoCredential
 }
 

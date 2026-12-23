@@ -314,6 +314,8 @@ func TestChooseKey(t *testing.T) {
 		{"no key", nil, testRequest("discouraged", "cred-1"), ErrNoKey},
 		{"wrong key", []io.ReadWriteCloser{newFakeKey(2, "")}, testRequest("discouraged", "gone"), ErrNoCredential},
 		{"two keys, any passkey", []io.ReadWriteCloser{newFakeKey(2, ""), newFakeKey(2, "")}, testRequest("discouraged"), ErrManyKeys},
+		// A key with a PIN may be hiding the credential, so it is not known to be missing.
+		{"two keys, maybe hidden", []io.ReadWriteCloser{newFakeKey(2, ""), newFakeKey(2, "1234")}, testRequest("discouraged", "gone"), ErrManyKeys},
 	}
 	for _, tc := range tests {
 		if _, err := ctapAssert(context.Background(), tc.keys, tc.req, Prompts{}); !errors.Is(err, tc.want) {
