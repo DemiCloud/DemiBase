@@ -7,11 +7,15 @@ import (
 	"runtime"
 )
 
-// Dirs holds an application's per-user folders. A field is "" if the
-// system has no such place.
+// Dirs holds an application's folders. A field is "" if the system has no
+// such place.
 type Dirs struct {
 	Config, State, Data, Cache, Logs string
-	Portable                         bool
+	// Runtime holds sockets and other files that do not outlive a restart.
+	Runtime string
+	// Share holds read-only files installed with the application.
+	Share            string
+	Portable, System bool
 }
 
 // env abstracts the host environment so that find can be tested.
@@ -72,6 +76,8 @@ func portableDirs(dir string) Dirs {
 		Data:     filepath.Join(dir, "data"),
 		Cache:    filepath.Join(dir, "cache"),
 		Logs:     filepath.Join(state, "logs"),
+		Runtime:  filepath.Join(state, "run"),
+		Share:    dir,
 		Portable: true,
 	}
 }
@@ -100,6 +106,10 @@ func installedDirs(e env, id string) Dirs {
 		home := lookup(e.home)
 		d.State = xdgPath(e.getenv("XDG_STATE_HOME"), home, filepath.Join(".local", "state"), id)
 		d.Data = xdgPath(e.getenv("XDG_DATA_HOME"), home, filepath.Join(".local", "share"), id)
+		if run := e.getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(run) {
+			d.Runtime = filepath.Join(run, id)
+		}
+		d.Share = shareDir(e, id)
 	default:
 		// macOS and other systems: State and Data live with Config.
 		d.State = d.Config
