@@ -135,8 +135,21 @@ The encryption protects the file, not against other programs running as the same
 
 ## Passkeys
 
-Package `webauthn` signs in with a passkey or security key through `webauthn.dll`.
-It does sign-in only, not registration, and only on Windows.
+Package `webauthn` signs in with a passkey or security key.
+It does sign-in only, not registration, on Windows and Linux.
+
+Windows shows its own prompt (`webauthn.dll`).
+Linux has none, so the package talks to a FIDO2 USB security key itself: phones, Windows Hello and password-manager passkeys do not work there.
+The app asks for the PIN and tells the user to touch the key:
+
+```go
+reply, err = webauthn.GetWith(ctx, origin, challenge, webauthn.Prompts{
+	PIN:   func(ctx context.Context, retries int) (string, error) { return askPIN(retries) },
+	Touch: func() { fmt.Println("Touch your security key") },
+})
+```
+
+On Linux the user also needs access to `/dev/hidraw*`, which the FIDO udev rules give (shipped with systemd 252 and later, or with `libfido2`).
 
 ```go
 if webauthn.Available() {
@@ -175,7 +188,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.9.0 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.10.0 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -186,7 +199,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.9.0
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.10.0
 ```
 
 ## Scope

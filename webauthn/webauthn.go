@@ -1,5 +1,6 @@
-// Package webauthn signs in with a passkey or security key through the
-// operating system. Only assertion (sign-in) is supported, and only on Windows.
+// Package webauthn signs in with a passkey or security key. Only assertion
+// (sign-in) is supported. Windows uses the system's own prompt; Linux has
+// none, so it talks to a USB security key directly.
 package webauthn
 
 import (
@@ -14,8 +15,29 @@ import (
 	"time"
 )
 
-// ErrCanceled is returned when the user dismisses the system prompt.
+// ErrCanceled is returned when the user dismisses the system prompt, or
+// refuses on the key.
 var ErrCanceled = errors.New("webauthn: canceled by the user")
+
+// Errors that only Linux returns; Windows handles these in its own prompt.
+var (
+	ErrNoKey        = errors.New("webauthn: no FIDO2 security key is plugged in")
+	ErrManyKeys     = errors.New("webauthn: leave only one security key plugged in")
+	ErrNoCredential = errors.New("webauthn: the security key has no credential for this account")
+	ErrPINRequired  = errors.New("webauthn: the security key's PIN is needed")
+	ErrNoPIN        = errors.New("webauthn: the security key has no PIN set")
+	ErrPINBlocked   = errors.New("webauthn: PIN blocked; unplug the key and try again, or reset it")
+)
+
+// Prompts are how GetWith talks to the user on Linux. Windows ignores them.
+// Both are called from GetWith's goroutine and may be nil.
+type Prompts struct {
+	// PIN returns the key's PIN. retries is how many attempts are left; it is
+	// called again after a wrong PIN. An error ends the sign-in.
+	PIN func(ctx context.Context, retries int) (string, error)
+	// Touch says that the key is waiting to be touched.
+	Touch func()
+}
 
 const defaultTimeout = 2 * time.Minute
 
@@ -31,9 +53,16 @@ func Available() bool { return available() }
 // it. options is the server's JSON RequestChallengeResponse. The result is a
 // JSON PublicKeyCredential. Extensions in options are ignored.
 //
-// Canceling ctx closes the prompt. Elsewhere than on Windows the error wraps
-// errors.ErrUnsupported.
+// Canceling ctx closes the prompt. Elsewhere than on Windows and Linux the
+// error wraps errors.ErrUnsupported.
+//
+// On Linux, Get cannot ask for a PIN: use GetWith.
 func Get(ctx context.Context, origin string, options []byte) ([]byte, error) {
+	return GetWith(ctx, origin, options, Prompts{})
+}
+
+// GetWith is Get with prompts for the systems that have none of their own.
+func GetWith(ctx context.Context, origin string, options []byte, prompts Prompts) ([]byte, error) {
 	req, err := parse(origin, options)
 	if err != nil {
 		return nil, fmt.Errorf("webauthn: %w", err)
@@ -41,7 +70,7 @@ func Get(ctx context.Context, origin string, options []byte) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	res, err := assert(ctx, req)
+	res, err := assert(ctx, req, prompts)
 	if err != nil {
 		return nil, err
 	}

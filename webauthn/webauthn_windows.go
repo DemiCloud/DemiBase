@@ -105,7 +105,7 @@ func available() bool {
 	return uint32(v) >= 1
 }
 
-func assert(ctx context.Context, req request) (result, error) {
+func assert(ctx context.Context, req request, _ Prompts) (result, error) {
 	if !available() {
 		return result{}, fmt.Errorf("webauthn: %w", errors.ErrUnsupported)
 	}
