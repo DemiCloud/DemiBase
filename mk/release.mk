@@ -17,6 +17,9 @@ WINDOWS_LDFLAGS ?=
 ASSET_VERSION   ?=
 # Writes a CycloneDX SBOM beside each release binary.
 CYCLONEDX       ?= github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+# Command that adds what CycloneDX cannot see, such as embedded programs. It is
+# run for each binary as: $(SBOM_EXTRA) <goos> <goarch> <file.cdx.json>
+SBOM_EXTRA      ?=
 
 .PHONY: help release clean
 
@@ -36,6 +39,7 @@ release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 				-o $$out$$ext ./cmd/$$cmd; \
 			go run $(CYCLONEDX) bin -json -licenses -noserial -version "$(VERSION)" \
 				-output $$out.cdx.json $$out$$ext; \
+			$(if $(SBOM_EXTRA),$(SBOM_EXTRA) $$os $$arch $$out.cdx.json;) \
 		done; \
 	done
 	cd dist && sha256sum * > checksums.txt
