@@ -123,6 +123,27 @@ binary, as `<asset>.cdx.json`: modules, versions, hashes, detected licences,
 commit and build settings. Publish it with the binary. It lists Go modules
 only, not other embedded programs or assets.
 
+## Size check and CI
+
+`cmd/sizecheck` builds each command stripped, then reports its size and linked
+modules. With `-base` it compares with a git ref, warns on growth over 10% and
+lists newly linked modules. Growth never fails the build.
+
+```sh
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.7.0 -base main
+```
+
+`mk/ci.mk` adds it as `make sizecheck`.
+
+The reusable workflow checks `go mod tidy`, runs `make test lint` and runs the
+size check:
+
+```yaml
+jobs:
+  check:
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.7.0
+```
+
 ## Scope
 
 New code enters DemiBase only when two apps already need it and it has no GUI or domain knowledge.
