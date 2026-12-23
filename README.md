@@ -133,6 +133,24 @@ There is often no keyring under WSL, SSH or on a headless machine, and none is s
 A locked keyring counts as unavailable: no prompt is shown.
 The encryption protects the file, not against other programs running as the same user.
 
+## Passkeys
+
+Package `webauthn` signs in with a passkey or security key through `webauthn.dll`.
+It does sign-in only, not registration, and only on Windows.
+
+```go
+if webauthn.Available() {
+	reply, err = webauthn.Get(ctx, "https://idm.example.com", challenge)
+}
+```
+
+`challenge` is the server's JSON `RequestChallengeResponse`, and `reply` the JSON
+`PublicKeyCredential` to send back. Take the origin from the program's own
+settings, never from the server: a challenge for another site is refused.
+The check has no public suffix list. Extensions, including the U2F `appid`,
+are ignored. The prompt belongs to the foreground window.
+`webauthn.ErrCanceled` means the user closed it.
+
 ## Makefile
 
 `mk/release.mk` adds the `help`, `release` and `clean` targets.
@@ -157,7 +175,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.8.0 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.9.0 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -168,7 +186,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.8.0
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.9.0
 ```
 
 ## Scope
