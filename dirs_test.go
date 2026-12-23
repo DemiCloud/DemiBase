@@ -240,8 +240,14 @@ func TestFindPortable(t *testing.T) {
 		Data:     filepath.Join(binDir, "data"),
 		Cache:    filepath.Join(binDir, "cache"),
 		Logs:     filepath.Join(binDir, "state", "logs"),
+		Runtime:  filepath.Join(binDir, "state", "run"),
+		Share:    binDir,
 		Portable: true,
 	}
+
+	// The executable is in a bin directory, so there is a share directory.
+	installed := linuxDefaults
+	installed.Share = filepath.Join(filepath.Dir(binDir), "share", "myapp")
 
 	tests := []struct {
 		name        string
@@ -249,8 +255,8 @@ func TestFindPortable(t *testing.T) {
 		want        Dirs
 	}{
 		{"config file found", []string{"missing.toml", "config.toml"}, portable},
-		{"only a directory matches", []string{"conf.d"}, linuxDefaults},
-		{"no config names", nil, linuxDefaults},
+		{"only a directory matches", []string{"conf.d"}, installed},
+		{"no config names", nil, installed},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

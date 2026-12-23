@@ -1,6 +1,6 @@
 # DemiBase
 
-Per-user folders and file I/O for Go applications. No GUI code.
+Application folders (per-user, portable or system) and file I/O for Go applications. No GUI code.
 
 ```go
 dirs, err := demibase.Find("acme/tool", "config.toml")
@@ -30,6 +30,33 @@ err = demibase.SaveJSON(filepath.Join(dirs.State, "state.json"), state)
 Logs are in `State/logs`. A field is `""` if the system has no such place, so check before joining.
 An app is portable when one of the config names passed to `Find` sits beside its executable.
 Pass no config names to get the installed folders, for example when the user names a config file with a flag.
+
+## System install (Linux)
+
+```go
+dirs, err := demibase.FindWithSystem("tool", "/etc/tool", "config.toml")
+```
+
+This is a system install when `/etc/tool/config.toml` exists. A portable
+config, or one in the user's own config folder, comes first. A system config
+that may not be read is an error.
+
+| Field | System install | systemd override |
+|---|---|---|
+| Config | the folder given | |
+| State | `/var/lib/<id>` | `STATE_DIRECTORY` |
+| Data | `State/data` | |
+| Cache | `/var/cache/<id>` | `CACHE_DIRECTORY` |
+| Logs | `/var/log/<id>` | `LOGS_DIRECTORY` |
+| Runtime | `/run/<id>` | `RUNTIME_DIRECTORY` |
+
+`Share` holds read-only shipped files: `<prefix>/share/<id>` when the program is
+in `<prefix>/bin` or `<prefix>/sbin`, whether or not this is a system install.
+`Runtime` is otherwise `$XDG_RUNTIME_DIR/<id>`.
+
+DemiBase creates none of these. The installer must make `/var/lib/<id>` and the
+rest writable by whoever runs the program. `SaveJSON` writes files that only
+their owner can read, so one account should run it.
 
 ## Windows GUI programs
 
@@ -130,7 +157,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.7.1 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.8.0 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -141,7 +168,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.7.1
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.8.0
 ```
 
 ## Scope
