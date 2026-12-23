@@ -43,6 +43,18 @@ if err == nil {
 
 `AttachConsole` does nothing on other systems. `CaptureCrashes` works everywhere.
 
+## Bill of materials
+
+Package `bom` lists what a program is built from, for a version command or a
+credits dialog. Go and the linked modules are read from the binary; pass
+anything else it ships as arguments.
+
+```go
+for _, c := range bom.List(bom.Component{Name: "tool", Version: "1.0", URL: "https://example.com/tool"}) {
+	fmt.Println(c.Name, c.Version, c.URL)
+}
+```
+
 ## WSL
 
 Package `wsl` works with the Windows Subsystem for Linux.
