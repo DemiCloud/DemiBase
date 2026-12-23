@@ -1,6 +1,6 @@
 # DemiBase
 
-Application folders (per-user, portable or system) and file I/O for Go applications. No GUI code.
+What DemiCloud's Go applications share, with no GUI code: application folders (per-user, portable or system), file I/O, secrets, passkey sign-in, HTTP timeouts, bills of materials, WSL paths, and release and CI tooling.
 
 ```go
 dirs, err := demibase.Find("acme/tool", "config.toml")
@@ -121,12 +121,16 @@ DPAPI on Windows, the Secret Service on Linux.
 
 ```go
 store, err := secret.Open(ctx, "acme/tool", filepath.Join(dirs.State, "tokens"))
-if errors.Is(err, secret.ErrUnavailable) {
-	// No keyring: keep the secrets in memory only.
+switch {
+case errors.Is(err, secret.ErrUnavailable):
+	// No keyring: store is nil, so keep the secrets in memory only.
+case err != nil:
+	return err
+default:
+	err = store.Set("alice@example.com", token)
+	token, found, err := store.Get("alice@example.com")
+	err = store.Delete("alice@example.com")
 }
-err = store.Set("alice@example.com", token)
-token, found, err := store.Get("alice@example.com")
-err = store.Delete("alice@example.com")
 ```
 
 There is often no keyring under WSL, SSH or on a headless machine, and none is supported on macOS.
