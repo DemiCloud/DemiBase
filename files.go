@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -117,8 +118,13 @@ func resolveLinks(path string) (string, error) {
 		}
 		if !filepath.IsAbs(dest) {
 			dir, _ := filepath.Split(target)
-			// Not Join: it drops ".." before the links ahead of it are followed.
-			dest = realDir(dir) + string(os.PathSeparator) + dest
+			if runtime.GOOS == "windows" {
+				// Windows drops ".." from a link by name, as Join does.
+				dest = filepath.Join(realDir(dir), dest)
+			} else {
+				// Not Join: it drops ".." before the links ahead of it are followed.
+				dest = realDir(dir) + string(os.PathSeparator) + dest
+			}
 		}
 		dir, name := filepath.Split(dest)
 		target = filepath.Join(realDir(dir), name)

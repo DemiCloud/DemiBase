@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -18,6 +19,26 @@ func fakeEnv(goos string, vars map[string]string) env {
 		userConfig: func() (string, error) { return "/home/u/.config", nil },
 		userCache:  func() (string, error) { return "/home/u/.cache", nil },
 		executable: func() (string, error) { return "/nonexistent/bin/app", nil },
+	}
+}
+
+// samePaths reports whether the folders match, whatever separator they use: the
+// fake hosts are given slash paths, which Windows rewrites.
+func samePaths(a, b Dirs) bool { return slashed(a) == slashed(b) }
+
+func slashed(d Dirs) Dirs {
+	for _, p := range []*string{&d.Config, &d.State, &d.Data, &d.Cache, &d.Logs, &d.Runtime, &d.Share} {
+		*p = filepath.ToSlash(*p)
+	}
+	return d
+}
+
+// skipUnixPaths skips a fake Linux host that sets XDG folders: Windows does not
+// take a path like /xs to be absolute, so they would be ignored.
+func skipUnixPaths(t *testing.T, goos string, vars map[string]string) {
+	t.Helper()
+	if runtime.GOOS == "windows" && goos == "linux" && filepath.ToSlash(vars["XDG_STATE_HOME"]) == "/xs" {
+		t.Skip("needs Unix absolute paths")
 	}
 }
 
@@ -100,6 +121,7 @@ func TestFindFolders(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			skipUnixPaths(t, tc.goos, tc.vars)
 			e := fakeEnv(tc.goos, tc.vars)
 			if tc.edit != nil {
 				tc.edit(&e)
@@ -108,7 +130,7 @@ func TestFindFolders(t *testing.T) {
 			if err != nil {
 				t.Fatalf("find: %v", err)
 			}
-			if got != tc.want {
+			if !samePaths(got, tc.want) {
 				t.Errorf("got %+v\nwant %+v", got, tc.want)
 			}
 		})
@@ -184,13 +206,14 @@ func TestFindFailedLookups(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			skipUnixPaths(t, tc.goos, tc.vars)
 			e := fakeEnv(tc.goos, tc.vars)
 			tc.edit(&e)
 			got, err := find(e, "myapp", nil)
 			if err != nil {
 				t.Fatalf("find returned error for a failed lookup: %v", err)
 			}
-			if got != tc.want {
+			if !samePaths(got, tc.want) {
 				t.Errorf("got %+v\nwant %+v", got, tc.want)
 			}
 		})
@@ -210,10 +233,10 @@ func TestFindInvalidAndNestedIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("nested id: %v", err)
 	}
-	if want := "/home/u/.config/acme/tool"; got.Config != want {
+	if want := "/home/u/.config/acme/tool"; filepath.ToSlash(got.Config) != want {
 		t.Errorf("Config = %q, want %q", got.Config, want)
 	}
-	if want := "/home/u/.local/state/acme/tool/logs"; got.Logs != want {
+	if want := "/home/u/.local/state/acme/tool/logs"; filepath.ToSlash(got.Logs) != want {
 		t.Errorf("Logs = %q, want %q", got.Logs, want)
 	}
 }
@@ -266,7 +289,7 @@ func TestFindPortable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("find: %v", err)
 			}
-			if got != tc.want {
+			if !samePaths(got, tc.want) {
 				t.Errorf("got %+v\nwant %+v", got, tc.want)
 			}
 		})
@@ -314,7 +337,7 @@ func TestFindExecutableFailureIsNotPortable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("find returned error, want not portable: %v", err)
 			}
-			if got != linuxDefaults {
+			if !samePaths(got, linuxDefaults) {
 				t.Errorf("got %+v, want installed defaults", got)
 			}
 		})
