@@ -98,7 +98,8 @@ func TestGet(t *testing.T) {
 	if _, err := Get(ctx, site, options(`{"challenge":"AQID"}`)); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled: err = %v", err)
 	}
-	if runtime.GOOS == "windows" {
+	// Windows and Linux would reach for real hardware.
+	if runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 		return
 	}
 	if Available() {
