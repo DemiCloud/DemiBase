@@ -192,6 +192,9 @@ func TestWriteFileSymlinkedParent(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && strings.HasPrefix(tc.dest, "other/") {
+				t.Skip("Windows drops .. from a link by name")
+			}
 			dir := t.TempDir()
 			sub := filepath.Join(dir, "real", "sub")
 			mustMkdir(t, sub)

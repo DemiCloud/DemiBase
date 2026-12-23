@@ -3,6 +3,7 @@ package demibase
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func TestFindWithSystem(t *testing.T) {
 	check := func(want Dirs) {
 		t.Helper()
 		got, err := findWithSystem(e, "myapp", sys, []string{"config.toml"})
-		if err != nil || got != want {
+		if err != nil || !samePaths(got, want) {
 			t.Fatalf("got %+v, %v; want %+v", got, err, want)
 		}
 	}
@@ -44,11 +45,14 @@ func TestFindWithSystem(t *testing.T) {
 	}
 	check(system)
 
-	e.getenv = func(k string) string {
-		return map[string]string{"STATE_DIRECTORY": "/s/one:/s/two", "CACHE_DIRECTORY": "relative"}[k]
+	// Windows does not take /s/one to be absolute.
+	if runtime.GOOS != "windows" {
+		e.getenv = func(k string) string {
+			return map[string]string{"STATE_DIRECTORY": "/s/one:/s/two", "CACHE_DIRECTORY": "relative"}[k]
+		}
+		system.State, system.Data = "/s/one", "/s/one/data"
+		check(system)
 	}
-	system.State, system.Data = "/s/one", "/s/one/data"
-	check(system)
 
 	e.getenv = func(string) string { return "" }
 	put(t, filepath.Join(user, "myapp", "config.toml"))
