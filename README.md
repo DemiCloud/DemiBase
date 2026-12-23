@@ -43,6 +43,25 @@ if err == nil {
 
 `AttachConsole` does nothing on other systems. `CaptureCrashes` works everywhere.
 
+## Private files
+
+Go reports made-up modes on Windows, so testing `Mode().Perm()&0o077` there
+says nothing. `CheckPrivate(path)` reads the mode on Unix and the access list on
+Windows, and wraps `ErrNotPrivate` when other users can get at the file.
+`WriteFile`, `SaveTOML` and `SaveJSON` limit the access list to match a private
+mode, where the volume has access lists.
+
+## Strict config
+
+`LoadTOMLStrict` and `LoadJSONStrict` reject unknown or misspelled keys. A
+missing key is not an error: set defaults before loading, or use pointer fields.
+
+## HTTP
+
+`httpclient.New(overall)` returns a client that gives up on a server that does
+not connect or answer. `overall` limits the whole request; zero leaves large
+downloads alone.
+
 ## Bill of materials
 
 Package `bom` lists what a program is built from, for a version command or a
