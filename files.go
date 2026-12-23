@@ -71,13 +71,30 @@ func WriteFile(path string, data []byte, perm fs.FileMode) error {
 	}
 
 	done = true
+	syncDir(parent)
 	return nil
+}
+
+// syncDir makes a rename in dir survive a power cut, where the system can sync a
+// folder. The file is already in place, so a failure is not reported.
+func syncDir(dir string) {
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		d.Close()
+	}
+}
+
+// readConfig is os.ReadFile without a leading UTF-8 byte order mark, which some
+// Windows editors add and the decoders reject.
+func readConfig(path string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	return bytes.TrimPrefix(data, []byte("\ufeff")), err
 }
 
 // resolveLinks follows symbolic links starting at path and returns the final
 // path. A final path that does not exist is returned as is, so a dangling link
-// resolves to the path it points at. Relative link targets are joined onto the
-// directory of the link.
+// resolves to the path it points at. Relative link targets start from the folder
+// the link is really in, which may not be the one in its path.
 func resolveLinks(path string) (string, error) {
 	target := path
 	for links := 0; ; links++ {
@@ -99,16 +116,31 @@ func resolveLinks(path string) (string, error) {
 			return "", err
 		}
 		if !filepath.IsAbs(dest) {
-			dest = filepath.Join(filepath.Dir(target), dest)
+			dir, _ := filepath.Split(target)
+			// Not Join: it drops ".." before the links ahead of it are followed.
+			dest = realDir(dir) + string(os.PathSeparator) + dest
 		}
-		target = dest
+		dir, name := filepath.Split(dest)
+		target = filepath.Join(realDir(dir), name)
 	}
+}
+
+// realDir returns dir with its symbolic links followed, or dir itself when that
+// fails, as it does for a folder that does not exist yet.
+func realDir(dir string) string {
+	if dir == "" {
+		dir = "."
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		return real
+	}
+	return dir
 }
 
 // LoadTOML loads a TOML file into v. A missing file is not an error, and v is
 // left untouched.
 func LoadTOML(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := readConfig(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -126,7 +158,7 @@ func LoadTOML(path string, v any) error {
 // leaves its field as it was: set defaults in v before loading, or use pointer
 // fields to tell a missing key from a zero value.
 func LoadTOMLStrict(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := readConfig(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -175,7 +207,7 @@ func SaveTOML(path string, v any) error {
 // LoadJSON loads a JSON file into v. A missing file is not an error, and v is
 // left untouched.
 func LoadJSON(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := readConfig(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -192,7 +224,7 @@ func LoadJSON(path string, v any) error {
 // error, and so is anything after the first JSON value. Missing keys behave as
 // in LoadTOMLStrict.
 func LoadJSONStrict(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := readConfig(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

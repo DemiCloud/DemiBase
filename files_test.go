@@ -181,6 +181,60 @@ func TestWriteFileDanglingSymlink(t *testing.T) {
 	assertNoTemp(t, dir)
 }
 
+// A ".." in a link is relative to the folder the link is really in, which is
+// not the one in its path when a parent is itself a link.
+func TestWriteFileSymlinkedParent(t *testing.T) {
+	tests := []struct {
+		name, dest, want string
+	}{
+		{"up from the link", "../file", "real/file"},
+		{"up through another link", "other/../file", "elsewhere/file"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			sub := filepath.Join(dir, "real", "sub")
+			mustMkdir(t, sub)
+			mustMkdir(t, filepath.Join(dir, "elsewhere", "deep"))
+			mustSymlink(t, sub, filepath.Join(dir, "alias"))
+			mustSymlink(t, filepath.Join(dir, "elsewhere", "deep"), filepath.Join(sub, "other"))
+			mustSymlink(t, filepath.FromSlash(tc.dest), filepath.Join(sub, "link"))
+
+			if err := WriteFile(filepath.Join(dir, "alias", "link"), []byte("new"), 0o600); err != nil {
+				t.Fatalf("WriteFile: %v", err)
+			}
+			if got := readFile(t, filepath.Join(dir, filepath.FromSlash(tc.want))); got != "new" {
+				t.Errorf("content = %q, want %q", got, "new")
+			}
+		})
+	}
+}
+
+func TestLoadSkipsByteOrderMark(t *testing.T) {
+	loads := map[string]struct {
+		load    func(string, any) error
+		content string
+	}{
+		"LoadTOML":       {LoadTOML, `name = "x"`},
+		"LoadTOMLStrict": {LoadTOMLStrict, `name = "x"`},
+		"LoadJSON":       {LoadJSON, `{"name":"x"}`},
+		"LoadJSONStrict": {LoadJSONStrict, `{"name":"x"}`},
+	}
+	for name, tc := range loads {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config")
+			mustWrite(t, path, "\ufeff"+tc.content)
+			var v appConfig
+			if err := tc.load(path, &v); err != nil {
+				t.Fatal(err)
+			}
+			if v.Name != "x" {
+				t.Errorf("Name = %q, want %q", v.Name, "x")
+			}
+		})
+	}
+}
+
 func TestWriteFileSymlinkLoop(t *testing.T) {
 	dir := t.TempDir()
 	a := filepath.Join(dir, "a")
