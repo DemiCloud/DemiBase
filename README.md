@@ -99,6 +99,11 @@ DEMIBASE := github.com/DemiCloud/DemiBase
 include $(shell go mod download $(DEMIBASE) && go list -m -f '{{.Dir}}' $(DEMIBASE))/mk/release.mk
 ```
 
+`release` also writes a [CycloneDX](https://cyclonedx.org) SBOM beside each
+binary, as `<asset>.cdx.json`: modules, versions, hashes, detected licences,
+commit and build settings. Publish it with the binary. It lists Go modules
+only, not other embedded programs or assets.
+
 ## Scope
 
 New code enters DemiBase only when two apps already need it and it has no GUI or domain knowledge.
