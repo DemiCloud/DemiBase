@@ -8,9 +8,9 @@ import (
 
 // A release names its own version in several files, which are bumped by hand.
 func TestVersionReferencesAgree(t *testing.T) {
-	re := regexp.MustCompile(`(?:sizecheck@|go-check\.yml@|default: )(v\d+\.\d+\.\d+)`)
+	re := regexp.MustCompile(`(?:sizecheck@|macapp@|go-check\.yml@|default: )(v\d+\.\d+\.\d+)`)
 	var want string
-	for _, path := range []string{"README.md", "mk/ci.mk", ".github/workflows/go-check.yml"} {
+	for _, path := range []string{"README.md", "mk/ci.mk", "mk/release.mk", ".github/workflows/go-check.yml"} {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

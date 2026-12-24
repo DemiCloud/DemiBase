@@ -22,6 +22,13 @@ CYCLONEDX       ?= github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.1
 # Command that adds what CycloneDX cannot see, such as embedded programs. It is
 # run for each binary as: $(SBOM_EXTRA) <goos> <goarch> <file.cdx.json>
 SBOM_EXTRA      ?=
+# Set APP_ID, such as org.example.tool, to ship the darwin build of APP_CMD as a
+# zipped .app bundle. APP_ICON is a square PNG.
+APP_ID          ?=
+APP_CMD         ?= $(NAME)
+APP_NAME        ?= $(NAME)
+APP_ICON        ?=
+MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.12.0
 
 .PHONY: help release clean
 
@@ -49,6 +56,11 @@ release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 			go run $(CYCLONEDX) bin -json -licenses -noserial -version "$(VERSION)" \
 				-output $$out.cdx.json $$out$$ext; \
 			$(if $(SBOM_EXTRA),$(SBOM_EXTRA) $$os $$arch $$out.cdx.json;) \
+			$(if $(APP_ID),if [ $$os = darwin ] && [ $$cmd = "$(APP_CMD)" ]; then \
+				go run $(MACAPP) -name "$(APP_NAME)" -id "$(APP_ID)" -exe $$cmd -version "$(VERSION)" \
+					$(if $(APP_ICON),-icon "$(APP_ICON)") -o $$out.zip $$out; \
+				rm $$out; \
+			fi;) \
 		done; \
 	done
 	cd dist && sha256sum * > checksums.txt
