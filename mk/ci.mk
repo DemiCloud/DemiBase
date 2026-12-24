@@ -2,7 +2,7 @@
 #
 #   make sizecheck BASE=main
 
-SIZECHECK      ?= github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.12.0
+SIZECHECK      ?= github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.13.0
 SIZECHECK_ARGS ?=
 # Git ref to compare with; empty reports sizes only.
 BASE           ?=

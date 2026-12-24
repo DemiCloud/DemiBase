@@ -28,7 +28,7 @@ APP_ID          ?=
 APP_CMD         ?= $(NAME)
 APP_NAME        ?= $(NAME)
 APP_ICON        ?=
-MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.12.0
+MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.13.0
 
 .PHONY: help release clean
 
