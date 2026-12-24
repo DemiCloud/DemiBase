@@ -1,6 +1,7 @@
 // Package secret keeps small secrets, such as sign-in sessions, in a file
 // encrypted with a key held by the operating system: DPAPI on Windows, the
-// Secret Service on Linux. It never writes plaintext or a key file.
+// Secret Service on Linux, the login keychain on macOS. It never writes
+// plaintext or a key file.
 package secret
 
 import (
@@ -41,8 +42,9 @@ type Store struct {
 }
 
 // Open returns the store at path for the application appID, which names the key.
-// The file is created by the first Set. Open does not show a prompt, and it
-// gives up after five seconds if ctx has no deadline.
+// The file is created by the first Set. Open does not ask for a prompt (macOS
+// may show its own for a locked keychain), and it gives up after five seconds if
+// ctx has no deadline.
 func Open(ctx context.Context, appID, path string) (*Store, error) {
 	if appID == "" || path == "" {
 		return nil, errors.New("secret: appID and path are required")

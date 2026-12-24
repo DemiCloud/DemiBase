@@ -2,8 +2,6 @@ package secret
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -19,7 +17,6 @@ const (
 	servicePath = dbus.ObjectPath("/org/freedesktop/secrets")
 	serviceAPI  = "org.freedesktop.Secret."
 	noObject    = dbus.ObjectPath("/")
-	keySize     = 32
 )
 
 // dbusSecret is the Secret Service's (oayays) structure.
@@ -148,30 +145,4 @@ func loadKey(ctx context.Context, conn *dbus.Conn, dest, appID string) ([]byte, 
 		err = errors.New("keyring did not keep the key")
 	}
 	return key, err
-}
-
-// gcm is AES-256-GCM with a random nonce before the ciphertext.
-type gcm struct {
-	aead  cipher.AEAD
-	appID []byte
-}
-
-func newGCM(key []byte, appID string) (sealer, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	aead, err := cipher.NewGCMWithRandomNonce(block)
-	if err != nil {
-		return nil, err
-	}
-	return gcm{aead, []byte(appID)}, nil
-}
-
-func (g gcm) seal(plain []byte) ([]byte, error) {
-	return g.aead.Seal(nil, nil, plain, g.appID), nil
-}
-
-func (g gcm) unseal(data []byte) ([]byte, error) {
-	return g.aead.Open(nil, nil, data, g.appID)
 }
