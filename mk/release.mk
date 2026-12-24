@@ -28,7 +28,7 @@ APP_ID          ?=
 APP_CMD         ?= $(NAME)
 APP_NAME        ?= $(NAME)
 APP_ICON        ?=
-MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.13.1
+MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.13.2
 # Release directory; release and clean delete it first. A DIST from the
 # environment is ignored, as other tools use that name.
 ifneq ($(filter undefined environment,$(origin DIST)),)
