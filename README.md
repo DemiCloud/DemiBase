@@ -117,7 +117,7 @@ path := wsl.UNC(distros[0].Name, home)        // \\wsl.localhost\Ubuntu\home\ali
 ## Secrets
 
 Package `secret` keeps small secrets in a file encrypted with a key held by the system:
-DPAPI on Windows, the Secret Service on Linux.
+DPAPI on Windows, the Secret Service on Linux, the login keychain on macOS.
 
 ```go
 store, err := secret.Open(ctx, "acme/tool", filepath.Join(dirs.State, "tokens"))
@@ -133,9 +133,12 @@ default:
 }
 ```
 
-There is often no keyring under WSL, SSH or on a headless machine, and none is supported on macOS.
-A locked keyring counts as unavailable: no prompt is shown.
+There is often no keyring under WSL, SSH or on a headless machine.
+A locked keyring counts as unavailable: no prompt is asked for, though macOS may show its own for a locked keychain.
 The encryption protects the file, not against other programs running as the same user.
+
+On macOS the key is stored and read through `/usr/bin/security`, so no cgo is needed.
+The keychain item trusts that tool, not the program, so an updated or unsigned build reads it without a prompt.
 
 ## Passkeys
 
