@@ -7,6 +7,7 @@
 
 VERSION         ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 CMDS            ?= $(NAME)
+# CMDS_<os>, such as CMDS_windows, replaces CMDS for that system.
 PLATFORMS       ?= linux/amd64 windows/amd64
 TAGS            ?=
 LDFLAGS         ?= -X main.version=$(VERSION)
@@ -31,7 +32,9 @@ release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 	@set -e; for p in $(PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; ext=; extra=; \
 		if [ $$os = windows ]; then ext=.exe; extra="$(WINDOWS_LDFLAGS)"; fi; \
-		for cmd in $(CMDS); do \
+		cmds="$(CMDS)"; \
+		$(foreach o,$(sort $(foreach p,$(PLATFORMS),$(firstword $(subst /, ,$(p))))),$(if $(filter-out undefined,$(origin CMDS_$(o))),if [ $$os = $(o) ]; then cmds="$(CMDS_$(o))"; fi;)) \
+		for cmd in $$cmds; do \
 			echo "  $$cmd $$os/$$arch"; \
 			out=dist/$${cmd}$(ASSET_VERSION)_$${os}_$${arch}; \
 			GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -tags "$(TAGS)" \
