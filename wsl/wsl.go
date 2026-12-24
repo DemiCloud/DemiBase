@@ -76,13 +76,13 @@ func decode(b []byte) string {
 // parseList combines the output of "wsl.exe -l -v" and "wsl.exe -l --running -q".
 func parseList(verbose, running string) []Distro {
 	up := map[string]bool{}
-	for _, line := range strings.Split(running, "\n") {
+	for line := range strings.SplitSeq(running, "\n") {
 		up[strings.TrimSpace(line)] = true
 	}
 
 	var distros []Distro
 	header := true
-	for _, line := range strings.Split(verbose, "\n") {
+	for line := range strings.SplitSeq(verbose, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

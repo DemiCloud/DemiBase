@@ -31,7 +31,7 @@ func findWithSystem(e env, id, systemConfig string, configNames []string) (Dirs,
 	if d.Config != "" {
 		// An unreadable personal config still counts as the user's choice.
 		if ok, err := hasFile(d.Config, configNames); ok || err != nil {
-			return d, nil
+			return d, nil //nolint:nilerr // see above
 		}
 	}
 	ok, err := hasFile(systemConfig, configNames)

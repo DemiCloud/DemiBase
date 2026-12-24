@@ -3,6 +3,7 @@ package bom
 
 import (
 	"runtime/debug"
+	"slices"
 	"strings"
 )
 
@@ -22,7 +23,7 @@ func List(extra ...Component) []Component {
 	if !ok {
 		return extra
 	}
-	return append(extra[:len(extra):len(extra)], fromInfo(info)...)
+	return append(slices.Clip(extra), fromInfo(info)...)
 }
 
 func fromInfo(info *debug.BuildInfo) []Component {

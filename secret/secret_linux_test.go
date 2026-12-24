@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"maps"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,7 +13,9 @@ import (
 
 // fakeService is a Secret Service with one collection and at most one item,
 // exported on the real session bus under a private name.
+// The bus calls its methods on their own goroutines, so mu guards the fields.
 type fakeService struct {
+	mu         sync.Mutex
 	locked     bool
 	value      []byte
 	attributes map[string]string
@@ -28,6 +31,8 @@ func (f *fakeService) OpenSession(string, dbus.Variant) (dbus.Variant, dbus.Obje
 }
 
 func (f *fakeService) SearchItems(a map[string]string) (open, locked []dbus.ObjectPath, e *dbus.Error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.value == nil || !maps.Equal(a, f.attributes) {
 		return nil, nil, nil
 	}
@@ -38,6 +43,8 @@ func (f *fakeService) SearchItems(a map[string]string) (open, locked []dbus.Obje
 }
 
 func (f *fakeService) Unlock(o []dbus.ObjectPath) ([]dbus.ObjectPath, dbus.ObjectPath, *dbus.Error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.locked {
 		return nil, "/org/freedesktop/secrets/prompt/1", nil
 	}
@@ -47,6 +54,8 @@ func (f *fakeService) Unlock(o []dbus.ObjectPath) ([]dbus.ObjectPath, dbus.Objec
 func (f *fakeService) ReadAlias(string) (dbus.ObjectPath, *dbus.Error) { return fakeCollection, nil }
 
 func (f *fakeService) CreateItem(p map[string]dbus.Variant, s dbusSecret, _ bool) (dbus.ObjectPath, dbus.ObjectPath, *dbus.Error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.value = s.Value
 	if err := p[serviceAPI+"Item.Attributes"].Store(&f.attributes); err != nil {
 		return noObject, noObject, dbus.MakeFailedError(err)
@@ -55,6 +64,8 @@ func (f *fakeService) CreateItem(p map[string]dbus.Variant, s dbusSecret, _ bool
 }
 
 func (f *fakeService) GetSecret(session dbus.ObjectPath) (dbusSecret, *dbus.Error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return dbusSecret{Session: session, Parameters: []byte{}, Value: f.value}, nil
 }
 
@@ -92,14 +103,20 @@ func TestLoadKey(t *testing.T) {
 	if err != nil || !bytes.Equal(first, second) {
 		t.Fatalf("key not reused: %v", err)
 	}
+	fake.mu.Lock()
 	fake.locked = true
+	fake.mu.Unlock()
 	if _, err := load(); err == nil {
 		t.Error("locked item: no error")
 	}
+	fake.mu.Lock()
 	fake.value = nil
+	fake.mu.Unlock()
 	if _, err := load(); err == nil {
 		t.Error("locked collection: no error")
 	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
 	if fake.value != nil {
 		t.Error("stored a key in a locked collection")
 	}

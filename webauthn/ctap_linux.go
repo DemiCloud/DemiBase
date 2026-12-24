@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"time"
 )
@@ -387,7 +388,7 @@ func (k *key) sign(ctx context.Context, req request, allow []credential, p Promp
 		if err != nil {
 			return nil, err
 		}
-		return k.call(cmdGetAssertion, append(params[:len(params):len(params)],
+		return k.call(cmdGetAssertion, append(slices.Clip(params),
 			pair{6, authenticate(protocol, token, hash[:])}, pair{7, protocol}))
 	}
 
@@ -397,7 +398,7 @@ func (k *key) sign(ctx context.Context, req request, allow []credential, p Promp
 	want := req.verification != "discouraged"
 	switch {
 	case want && k.option("uv"): // the key has its own fingerprint reader
-		r, err = k.call(cmdGetAssertion, append(params[:len(params):len(params)], pair{5, cmap{{"uv", true}}}))
+		r, err = k.call(cmdGetAssertion, append(slices.Clip(params), pair{5, cmap{{"uv", true}}}))
 		if (errors.Is(err, errUVInvalid) || errors.Is(err, errUVBlocked) || errors.Is(err, errPUATRequired)) && hasPIN && p.PIN != nil {
 			r, err = withPIN()
 		}
@@ -505,7 +506,7 @@ func ctapAssert(ctx context.Context, devices []io.ReadWriteCloser, req request, 
 	defer close(done)
 	context.AfterFunc(ctx, func() {
 		for _, k := range keys {
-			k.send(hidCancel, nil)
+			_ = k.send(hidCancel, nil)
 		}
 		select {
 		case <-done:
