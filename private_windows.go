@@ -1,6 +1,7 @@
 package demibase
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -39,7 +40,7 @@ func CheckPrivate(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	dacl, _, err := sd.DACL()
-	if err != nil && err != windows.ERROR_OBJECT_NOT_FOUND {
+	if err != nil && !errors.Is(err, windows.ERROR_OBJECT_NOT_FOUND) {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	if dacl == nil {

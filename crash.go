@@ -32,7 +32,7 @@ func CaptureCrashes(path string) (stop func(), err error) {
 	}
 
 	return func() {
-		debug.SetCrashOutput(nil, debug.CrashOptions{})
+		_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
 		if info, err := os.Stat(path); err == nil && info.Size() == 0 {
 			os.Remove(path)
 		}

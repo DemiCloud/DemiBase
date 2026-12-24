@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"debug/buildinfo"
 	"errors"
 	"flag"
@@ -12,8 +14,9 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -51,7 +54,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "sizecheck: %v\n", err)
 		return 2
 	}
-	if err := check(opts, stdout, stderr); err != nil {
+	// An interrupt stops the running command and still cleans up.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := check(ctx, opts, stdout, stderr); err != nil {
 		fmt.Fprintf(stderr, "sizecheck: %v\n", err)
 		return 1
 	}
@@ -90,7 +96,7 @@ func printHelp(fset *flag.FlagSet, w io.Writer) {
 
 // check builds the commands at HEAD of the working tree and, when a base ref
 // is given, at that ref, then prints the report to stdout.
-func check(o options, stdout, stderr io.Writer) (err error) {
+func check(ctx context.Context, o options, stdout, stderr io.Writer) (err error) {
 	tmp, err := os.MkdirTemp("", "sizecheck-")
 	if err != nil {
 		return err
@@ -101,7 +107,7 @@ func check(o options, stdout, stderr io.Writer) (err error) {
 		}
 	}()
 
-	cmds, err := findCommands(o, stderr)
+	cmds, err := findCommands(ctx, o, stderr)
 	if err != nil {
 		return err
 	}
@@ -109,7 +115,7 @@ func check(o options, stdout, stderr io.Writer) (err error) {
 	headBins := make([]string, len(cmds))
 	for i, c := range cmds {
 		headBins[i] = filepath.Join(tmp, "head", strconv.Itoa(i), c.name)
-		if err := buildBinary("", c.rel, headBins[i], o); err != nil {
+		if err := buildBinary(ctx, "", c.rel, headBins[i], o); err != nil {
 			return err
 		}
 	}
@@ -117,20 +123,20 @@ func check(o options, stdout, stderr io.Writer) (err error) {
 	comparing := false
 	var baseRoot string
 	if o.base != "" {
-		sha, found := resolveRef(o.base)
+		sha, found := resolveRef(ctx, o.base)
 		if !found {
 			fmt.Fprintf(stdout, "sizecheck: base %s not found; not comparing\n", o.base)
 		} else {
-			prefix, perr := gitOut("rev-parse", "--show-prefix")
+			prefix, perr := gitOut(ctx, "rev-parse", "--show-prefix")
 			if perr != nil {
 				return perr
 			}
 			wt := filepath.Join(tmp, "base")
-			if _, aerr := gitOut("worktree", "add", "--detach", wt, sha); aerr != nil {
+			if _, aerr := gitOut(ctx, "worktree", "add", "--detach", wt, sha); aerr != nil {
 				return aerr
 			}
 			defer func() {
-				if _, rmErr := gitOut("worktree", "remove", "--force", wt); rmErr != nil && err == nil {
+				if _, rmErr := gitOut(context.WithoutCancel(ctx), "worktree", "remove", "--force", wt); rmErr != nil && err == nil {
 					err = rmErr
 				}
 			}()
@@ -158,7 +164,7 @@ func check(o options, stdout, stderr io.Writer) (err error) {
 		}
 
 		baseBin := filepath.Join(tmp, "base-bin", strconv.Itoa(i), c.name)
-		if err := buildBinary(baseRoot, c.rel, baseBin, o); err != nil {
+		if err := buildBinary(ctx, baseRoot, c.rel, baseBin, o); err != nil {
 			fmt.Fprintf(stdout, "::warning::%s: base build failed\n", c.name)
 			fmt.Fprintln(stdout, sizeLine(c.name, size, len(mods)))
 			continue
@@ -184,7 +190,7 @@ func check(o options, stdout, stderr io.Writer) (err error) {
 
 // findCommands expands the package patterns with go list and returns the
 // main packages found, sorted by relative directory.
-func findCommands(o options, stderr io.Writer) ([]command, error) {
+func findCommands(ctx context.Context, o options, stderr io.Writer) ([]command, error) {
 	patterns := o.patterns
 	if len(patterns) == 0 {
 		patterns = []string{"./cmd/*"}
@@ -196,7 +202,7 @@ func findCommands(o options, stderr io.Writer) ([]command, error) {
 	for _, p := range patterns {
 		args = append(args, expandPattern(p))
 	}
-	cmd := exec.Command("go", args...)
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Env = toolEnv(o)
 	cmd.Stderr = stderr
 	out, err := cmd.Output()
@@ -215,7 +221,7 @@ func findCommands(o options, stderr io.Writer) ([]command, error) {
 
 	seen := make(map[string]bool)
 	var cmds []command
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		dir := strings.TrimSpace(line)
 		if dir == "" {
 			continue
@@ -233,7 +239,7 @@ func findCommands(o options, stderr io.Writer) ([]command, error) {
 	if len(cmds) == 0 {
 		return nil, errors.New("no commands found")
 	}
-	sort.Slice(cmds, func(i, j int) bool { return cmds[i].rel < cmds[j].rel })
+	slices.SortFunc(cmds, func(a, b command) int { return cmp.Compare(a.rel, b.rel) })
 	return cmds, nil
 }
 
@@ -247,7 +253,7 @@ func relDir(root, dir string) (string, error) {
 
 // buildBinary builds the package at ./rel inside dir (the current directory
 // when empty) into out. Build output is included in the error.
-func buildBinary(dir, rel, out string, o options) error {
+func buildBinary(ctx context.Context, dir, rel, out string, o options) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
@@ -256,7 +262,7 @@ func buildBinary(dir, rel, out string, o options) error {
 		args = append(args, "-tags", o.tags)
 	}
 	args = append(args, "-ldflags", o.ldflags, "-o", out, "./"+filepath.ToSlash(rel))
-	cmd := exec.Command("go", args...)
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = dir
 	cmd.Env = toolEnv(o, "CGO_ENABLED=0")
 	msg, err := cmd.CombinedOutput()
@@ -298,19 +304,18 @@ func toolEnv(o options, extra ...string) []string {
 }
 
 // resolveRef returns the commit a ref names, and false if it names none.
-func resolveRef(ref string) (string, bool) {
-	sha, err := gitOut("rev-parse", "--verify", "--quiet", ref+"^{commit}")
+func resolveRef(ctx context.Context, ref string) (string, bool) {
+	sha, err := gitOut(ctx, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil {
 		return "", false
 	}
 	return strings.TrimSpace(sha), true
 }
 
-func gitOut(args ...string) (string, error) {
-	out, err := exec.Command("git", args...).Output()
+func gitOut(ctx context.Context, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, "git", args...).Output()
 	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			return "", fmt.Errorf("git %s: %w: %s", args[0], err, bytes.TrimSpace(ee.Stderr))
 		}
 		return "", fmt.Errorf("git %s: %w", args[0], err)
@@ -320,8 +325,8 @@ func gitOut(args ...string) (string, error) {
 
 // expandPattern turns a trailing "/*" into "/..." so go list recurses.
 func expandPattern(p string) string {
-	if strings.HasSuffix(p, "/*") {
-		return strings.TrimSuffix(p, "/*") + "/..."
+	if dir, ok := strings.CutSuffix(p, "/*"); ok {
+		return dir + "/..."
 	}
 	return p
 }
@@ -368,13 +373,7 @@ func newModules(base, head []string) []string {
 
 // sortedUnique returns a sorted copy of paths without duplicates.
 func sortedUnique(paths []string) []string {
-	s := append([]string(nil), paths...)
-	sort.Strings(s)
-	var out []string
-	for i, p := range s {
-		if i == 0 || p != s[i-1] {
-			out = append(out, p)
-		}
-	}
-	return out
+	s := slices.Clone(paths)
+	slices.Sort(s)
+	return slices.Compact(s)
 }

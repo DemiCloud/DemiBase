@@ -51,6 +51,6 @@ func (d dpapi) call(proc *syscall.LazyProc, in []byte) ([]byte, error) {
 	if ok == 0 {
 		return nil, err
 	}
-	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(out.data)))
+	defer func() { _, _ = syscall.LocalFree(syscall.Handle(unsafe.Pointer(out.data))) }()
 	return bytes.Clone(unsafe.Slice(out.data, out.size)), nil
 }

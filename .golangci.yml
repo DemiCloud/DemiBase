@@ -1,0 +1,37 @@
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - misspell
+    - modernize
+    - nilerr
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    misspell:
+      ignore-rules:
+        - nmae # a deliberate typo in the strict-decoding tests
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - noctx
+      - linters:
+          - staticcheck
+        text: QF1001 # De Morgan rewrites read worse
+formatters:
+  enable:
+    - gofmt

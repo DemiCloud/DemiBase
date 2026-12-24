@@ -150,7 +150,7 @@ func mustWrite(t *testing.T, name, content string) {
 
 func mustGit(t *testing.T, args ...string) {
 	t.Helper()
-	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "git", args...).CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
@@ -162,7 +162,7 @@ func TestRunEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 
-	mustWrite(t, "go.mod", "module example.com/t\n\ngo 1.25\n")
+	mustWrite(t, "go.mod", "module example.com/t\n\ngo 1.26\n")
 	mustWrite(t, filepath.Join("cmd", "a", "main.go"), mainSrc)
 	mustGit(t, "init", "-q")
 	mustGit(t, "add", "-A")
@@ -185,7 +185,7 @@ func TestRunEndToEnd(t *testing.T) {
 		t.Errorf("b line = %q, want (new)", lines[1])
 	}
 
-	wt, err := exec.Command("git", "worktree", "list", "--porcelain").Output()
+	wt, err := exec.CommandContext(t.Context(), "git", "worktree", "list", "--porcelain").Output()
 	if err != nil {
 		t.Fatalf("git worktree list: %v", err)
 	}

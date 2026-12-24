@@ -137,8 +137,8 @@ func realDir(dir string) string {
 	if dir == "" {
 		dir = "."
 	}
-	if real, err := filepath.EvalSymlinks(dir); err == nil {
-		return real
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return resolved
 	}
 	return dir
 }
@@ -172,8 +172,7 @@ func LoadTOMLStrict(path string, v any) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	err = toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(v)
-	var strict *toml.StrictMissingError
-	if errors.As(err, &strict) {
+	if strict, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 		// Name the keys only: the library's own report quotes the file, which
 		// may hold secrets.
 		keys := make([]string, len(strict.Errors))

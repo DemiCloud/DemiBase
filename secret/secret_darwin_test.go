@@ -34,14 +34,12 @@ func TestKeychainKey(t *testing.T) {
 		keys := make([][]byte, 4)
 		var wg sync.WaitGroup
 		for i := range keys {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				var err error
 				if keys[i], err = loadKey(deadline(t), appID, keychain); err != nil {
 					t.Errorf("loadKey(%q): %v", appID, err)
 				}
-			}()
+			})
 		}
 		wg.Wait()
 		for _, key := range keys {

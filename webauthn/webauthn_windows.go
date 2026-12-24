@@ -150,7 +150,7 @@ func assert(ctx context.Context, req request, _ Prompts) (result, error) {
 	done := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
 		for {
-			cancelCurrent.Call(uintptr(unsafe.Pointer(&guid)))
+			_, _, _ = cancelCurrent.Call(uintptr(unsafe.Pointer(&guid)))
 			select {
 			case <-done:
 				return
@@ -170,7 +170,7 @@ func assert(ctx context.Context, req request, _ Prompts) (result, error) {
 	runtime.KeepAlive(&opts)
 
 	if out != nil {
-		defer freeAssertion.Call(uintptr(unsafe.Pointer(out)))
+		defer func() { _, _, _ = freeAssertion.Call(uintptr(unsafe.Pointer(out))) }()
 	}
 	if uint32(hr) != 0 {
 		if err := ctx.Err(); err != nil {

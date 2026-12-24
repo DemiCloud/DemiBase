@@ -143,7 +143,7 @@ func plist(o options, hasIcon bool) []byte {
 		{"CFBundlePackageType", "APPL"},
 		{"CFBundleShortVersionString", version},
 		{"CFBundleVersion", version},
-		// The oldest macOS that Go 1.25 supports.
+		// The oldest macOS that Go 1.26 supports.
 		{"LSMinimumSystemVersion", "12.0"},
 	}
 	if hasIcon {
@@ -156,7 +156,7 @@ func plist(o options, hasIcon bool) []byte {
 	b.WriteString("<plist version=\"1.0\">\n<dict>\n")
 	for _, p := range pairs {
 		b.WriteString("\t<key>" + p[0] + "</key>\n\t<string>")
-		xml.EscapeText(&b, []byte(p[1])) // writing to a Buffer cannot fail
+		_ = xml.EscapeText(&b, []byte(p[1])) // writing to a Buffer cannot fail
 		b.WriteString("</string>\n")
 	}
 	b.WriteString("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n</dict>\n</plist>\n")

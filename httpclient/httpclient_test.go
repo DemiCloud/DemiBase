@@ -9,7 +9,7 @@ import (
 
 func TestNew(t *testing.T) {
 	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		<-release
 	}))
 	defer srv.Close()
@@ -17,10 +17,12 @@ func TestNew(t *testing.T) {
 
 	c := New(0)
 	c.Transport.(*http.Transport).ResponseHeaderTimeout = 50 * time.Millisecond
-	if _, err := c.Get(srv.URL); err == nil {
+	if resp, err := c.Get(srv.URL); err == nil {
+		_ = resp.Body.Close()
 		t.Error("no header timeout")
 	}
-	if _, err := New(50 * time.Millisecond).Get(srv.URL); err == nil {
+	if resp, err := New(50 * time.Millisecond).Get(srv.URL); err == nil {
+		_ = resp.Body.Close()
 		t.Error("no overall timeout")
 	}
 }
