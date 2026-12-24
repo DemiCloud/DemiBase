@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     check:
-#       uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.11.2
+#       uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.12.0
 name: go-check
 on:
   workflow_call:
@@ -22,7 +22,7 @@ on:
       sizecheck-version:
         description: DemiBase version that sizecheck is run from
         type: string
-        default: v0.11.2
+        default: v0.12.0
 permissions:
   contents: read
 jobs:

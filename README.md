@@ -198,6 +198,20 @@ only. For embedded programs and assets, set `SBOM_EXTRA` to a command that
 takes `<goos> <goarch> <file.cdx.json>` and calls
 `bom.AddToCycloneDX(file, components...)`.
 
+With `APP_ID` set and darwin in `PLATFORMS`, `release` ships `APP_CMD` for macOS
+as `<asset>.zip` holding `<APP_NAME>.app`, with its SBOM beside it:
+
+```make
+NAME := tool
+PLATFORMS := linux/amd64 windows/amd64 darwin/arm64 darwin/amd64
+APP_ID := org.example.tool
+APP_NAME := Tool
+APP_ICON := assets/icon.png
+```
+
+The app is not signed with a developer certificate or notarised, so macOS
+blocks a downloaded copy until the user allows it in Privacy & Security.
+
 ## Size check and CI
 
 `cmd/sizecheck` builds each command stripped, then reports its size and linked
@@ -205,7 +219,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.11.2 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.12.0 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -216,7 +230,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.11.2
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.12.0
 ```
 
 ## Scope
