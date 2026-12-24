@@ -28,7 +28,12 @@ APP_ID          ?=
 APP_CMD         ?= $(NAME)
 APP_NAME        ?= $(NAME)
 APP_ICON        ?=
-MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.13.0
+MACAPP          ?= github.com/DemiCloud/DemiBase/cmd/macapp@v0.13.1
+# Release directory; release and clean delete it first. A DIST from the
+# environment is ignored, as other tools use that name.
+ifneq ($(filter undefined environment,$(origin DIST)),)
+DIST := dist
+endif
 
 .PHONY: help release clean
 
@@ -36,7 +41,7 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
-	mkdir -p dist
+	mkdir -p "$(DIST)"
 	@set -e; for p in $(PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; ext=; \
 		if [ $$os = windows ]; then ext=.exe; fi; \
@@ -49,7 +54,7 @@ release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 				extra="$(WINDOWS_LDFLAGS)"; \
 				$(foreach c,$(sort $(CMDS) $(CMDS_windows)),$(if $(filter-out undefined,$(origin WINDOWS_LDFLAGS_$(c))),if [ $$cmd = $(c) ]; then extra="$(WINDOWS_LDFLAGS_$(c))"; fi;)) \
 			fi; \
-			out=dist/$${cmd}$(ASSET_VERSION)_$${os}_$${arch}; \
+			out=$(DIST)/$${cmd}$(ASSET_VERSION)_$${os}_$${arch}; \
 			GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -tags "$(TAGS)" \
 				-ldflags "$(RELEASE_LDFLAGS) $$extra" \
 				-o $$out$$ext ./cmd/$$cmd; \
@@ -63,7 +68,7 @@ release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 			fi;) \
 		done; \
 	done
-	cd dist && sha256sum * > checksums.txt
+	cd "$(DIST)" && sha256sum * > checksums.txt
 
 clean: ## Remove build/ and dist/
-	rm -rf build dist
+	rm -rf build "$(DIST)"
