@@ -205,7 +205,7 @@ modules. With `-base` it compares with a git ref, warns on growth over 10% and
 lists newly linked modules. Growth never fails the build.
 
 ```sh
-go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.11.1 -base main
+go run github.com/DemiCloud/DemiBase/cmd/sizecheck@v0.11.2 -base main
 ```
 
 `mk/ci.mk` adds it as `make sizecheck`.
@@ -216,7 +216,7 @@ size check:
 ```yaml
 jobs:
   check:
-    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.11.1
+    uses: DemiCloud/DemiBase/.github/workflows/go-check.yml@v0.11.2
 ```
 
 ## Scope
