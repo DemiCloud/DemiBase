@@ -13,6 +13,7 @@ TAGS            ?=
 LDFLAGS         ?= -X main.version=$(VERSION)
 RELEASE_LDFLAGS ?= -s -w $(LDFLAGS)
 # Extra linker flags for Windows, such as -H=windowsgui.
+# WINDOWS_LDFLAGS_<cmd> replaces them for that command.
 WINDOWS_LDFLAGS ?=
 # Set to _$(VERSION) to put the version in asset names.
 ASSET_VERSION   ?=
@@ -30,12 +31,17 @@ help: ## Show this help
 release: clean ## Stripped, trimpath builds, SBOMs and checksums -> dist/
 	mkdir -p dist
 	@set -e; for p in $(PLATFORMS); do \
-		os=$${p%/*}; arch=$${p#*/}; ext=; extra=; \
-		if [ $$os = windows ]; then ext=.exe; extra="$(WINDOWS_LDFLAGS)"; fi; \
+		os=$${p%/*}; arch=$${p#*/}; ext=; \
+		if [ $$os = windows ]; then ext=.exe; fi; \
 		cmds="$(CMDS)"; \
 		$(foreach o,$(sort $(foreach p,$(PLATFORMS),$(firstword $(subst /, ,$(p))))),$(if $(filter-out undefined,$(origin CMDS_$(o))),if [ $$os = $(o) ]; then cmds="$(CMDS_$(o))"; fi;)) \
 		for cmd in $$cmds; do \
 			echo "  $$cmd $$os/$$arch"; \
+			extra=; \
+			if [ $$os = windows ]; then \
+				extra="$(WINDOWS_LDFLAGS)"; \
+				$(foreach c,$(sort $(CMDS) $(CMDS_windows)),$(if $(filter-out undefined,$(origin WINDOWS_LDFLAGS_$(c))),if [ $$cmd = $(c) ]; then extra="$(WINDOWS_LDFLAGS_$(c))"; fi;)) \
+			fi; \
 			out=dist/$${cmd}$(ASSET_VERSION)_$${os}_$${arch}; \
 			GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -tags "$(TAGS)" \
 				-ldflags "$(RELEASE_LDFLAGS) $$extra" \

@@ -181,13 +181,14 @@ include $(shell go mod download $(DEMIBASE) && go list -m -f '{{.Dir}}' $(DEMIBA
 ```
 
 `CMDS_<os>` builds a different set of commands for one system.
-`WINDOWS_LDFLAGS` applies to every command built for Windows, so this keeps a
-`-H=windowsgui` build away from programs that write to a console:
+`WINDOWS_LDFLAGS` applies to every command built for Windows, and
+`WINDOWS_LDFLAGS_<cmd>` replaces it for one command. This adds a window program
+on Windows while `tool` keeps its console:
 
 ```make
-CMDS := qm
-CMDS_windows := qm-ui
-WINDOWS_LDFLAGS := -H=windowsgui
+CMDS := tool
+CMDS_windows := tool tool-ui
+WINDOWS_LDFLAGS_tool-ui := -H=windowsgui
 ```
 
 `release` also writes a [CycloneDX](https://cyclonedx.org) SBOM beside each
